@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ ev['name'] }}</h1>
-<p class="muted">{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ t('fee_note', lang) }}: <strong>{{ fmt_rm(ev['fee']) }}</strong></p>
+<p class="muted">{% if ev['date'] %}{{ ev['date'] | dmy }}{% if ev['time'] %} {{ ev['time'] | time_hm }}{% endif %} · {% endif %}{{ t('fee_note', lang) }}: <strong>{{ fmt_rm(ev['fee']) }}</strong></p>
+{% if ev['venue'] %}<p class="muted">{{ t('venue', lang) }}: <strong>{{ ev['venue'] }}</strong></p>{% endif %}
 
 <div class="card">
   <h2>{{ t('how_to_pay', lang) }}</h2>

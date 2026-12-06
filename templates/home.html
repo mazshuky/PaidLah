@@ -14,7 +14,7 @@
   <a class="home-event" href="{{ url_for('event_passcode', code=ev['code']) if not authed[ev['code']] else url_for('dashboard', code=ev['code']) }}">
     <span>
       <span class="nm">{{ ev['name'] }}</span>
-      <div class="dt">{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ fmt_rm(ev['fee']) }}</div>
+      <div class="dt">{% if ev['date'] %}{{ ev['date'] | dmy }}{% if ev['time'] %} {{ ev['time'] | time_hm }}{% endif %} · {% endif %}{{ fmt_rm(ev['fee']) }}{% if ev['venue'] %}</div><div class="dt">{{ ev['venue'] }}{% endif %}</div>
     </span>
     <span class="badge badge-pending">{{ 'AJK' if authed[ev['code']] else '→' }}</span>
   </a>

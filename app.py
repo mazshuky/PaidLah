@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS events (
     code TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     date TEXT,
+    time TEXT,
+    venue TEXT,
     fee REAL NOT NULL DEFAULT 0,
     passcode TEXT NOT NULL,
     qr_path TEXT,
@@ -78,6 +80,8 @@ CREATE INDEX IF NOT EXISTS idx_signups_phash ON signups(event_id, receipt_phash)
 # migrations for databases created before these columns existed
 _MIGRATIONS = [
     ("events", "expected_recipient", "ALTER TABLE events ADD COLUMN expected_recipient TEXT"),
+    ("events", "time", "ALTER TABLE events ADD COLUMN time TEXT"),
+    ("events", "venue", "ALTER TABLE events ADD COLUMN venue TEXT"),
     ("signups", "receipt_phash", "ALTER TABLE signups ADD COLUMN receipt_phash TEXT"),
     ("signups", "ocr_account", "ALTER TABLE signups ADD COLUMN ocr_account TEXT"),
     ("signups", "ocr_format", "ALTER TABLE signups ADD COLUMN ocr_format TEXT"),
@@ -172,6 +176,23 @@ def dmy_filter(s):
         return datetime.strptime(str(s)[:10], "%Y-%m-%d").strftime("%d %b %Y")
     except ValueError:
         return s
+
+
+@app.template_filter("time_hm")
+def time_hm_filter(s):
+    """'21:04' / '9:30:00' → '9:04 PM'-style 12h display, Malay-safe."""
+    if not s:
+        return ""
+    m = re.match(r"^(\d{1,2}):(\d{2})", str(s))
+    if not m:
+        return str(s)
+    hh, mm = int(m.group(1)), m.group(2)
+    suffix = ""
+    if lang_of() == "en":
+        suffix = " AM" if hh < 12 else " PM"
+        hh = hh % 12 or 12
+        return f"{hh}:{mm}{suffix}"
+    return f"{hh:02d}:{mm}"
 
 
 @app.context_processor
@@ -384,6 +405,15 @@ def create():
             fee = 0.0
         passcode = (request.form.get("passcode") or "").strip()
         expected_recipient = (request.form.get("expected_recipient") or "").strip()
+        ev_time = (request.form.get("time") or "").strip()      # HH:MM
+        venue = (request.form.get("venue") or "").strip()[:200]
+        # normalize time: accept H:MM, strip seconds if a browser sends them
+        if ev_time:
+            m = re.match(r"^(\d{1,2}):(\d{2})(?::\d{2})?$", ev_time)
+            if m:
+                ev_time = f"{int(m.group(1)):02d}:{m.group(2)}"
+            else:
+                ev_time = ""
         if not name:
             flash_t("event_not_found", "error")
             return redirect(url_for("create"))
@@ -406,10 +436,10 @@ def create():
         while db.execute("SELECT 1 FROM events WHERE code = ?", (code,)).fetchone():
             code = gen_code()
         db.execute(
-            "INSERT INTO events (code, name, date, fee, passcode, qr_path, expected_recipient, created_at) "
-            "VALUES (?,?,?,?,?,?,?,?)",
-            (code, name, ev_date or None, fee, passcode, qr_path,
-             expected_recipient or None, now_iso()))
+            "INSERT INTO events (code, name, date, time, venue, fee, passcode, qr_path, "
+            "expected_recipient, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (code, name, ev_date or None, ev_time or None, venue or None, fee,
+             passcode, qr_path, expected_recipient or None, now_iso()))
         db.commit()
         session[f"auth_{code}"] = True  # creator is committee
         return redirect(url_for("dashboard", code=code))
@@ -539,6 +569,11 @@ def export_csv(ev):
         "SELECT * FROM signups WHERE event_id = ? ORDER BY id", (ev["id"],)).fetchall()
     out = io.StringIO()
     w = csv.writer(out)
+    w.writerow([f"# event: {ev['name']}",
+                f"date: {ev['date'] or ''}",
+                f"time: {ev['time'] or ''}",
+                f"venue: {ev['venue'] or ''}",
+                f"fee: {ev['fee']:.2f}"])
     w.writerow(["name", "matric", "phone", "status", "amount_read", "reference",
                 "receipt_time", "receipt_format", "recipient_read", "account_read",
                 "refund_amount", "note", "signed_up_at"])

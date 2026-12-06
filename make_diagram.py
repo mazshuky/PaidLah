@@ -1,44 +1,49 @@
 """Generate the PaidLah schematic workflow diagram (docs/workflow.png).
 
-Drawn with PIL in the app's light pixel-art palette: two lanes (Member,
-Committee), the OCR + auto-match engine, and the four status outcomes.
+Minimalist retro theme matching static/style.css: warm paper background,
+near-black 1px borders, muted rust accent, generous spacing. Two columns
+(Member / Committee) flow into the OCR engine and status outcomes.
+
 Rendered at 3x supersampling, downscaled with LANCZOS for crisp edges.
 """
 import math
 from PIL import Image, ImageDraw, ImageFont
 
-# palette (matches static/style.css light theme)
-BG      = (254, 245, 216)
-PAPER   = (255, 254, 241)
-BORDER  = (95, 87, 79)
-SHADOW  = (196, 181, 150)
-INK     = (29, 43, 83)
-MUTED   = (79, 91, 107)
-BLUE_D  = (29, 95, 143)
-GREEN   = (216, 245, 207); GREEN_D = (11, 94, 30)
-AMBER   = (255, 236, 179); AMBER_D = (107, 70, 0)
-PINK    = (255, 217, 232); PINK_D  = (147, 36, 76)
-SKY     = (214, 238, 251); SKY_D   = (20, 97, 138)
+# palette — matches static/style.css
+PAPER = (245, 241, 232)   # #f5f1e8 page background
+PAPER2 = (239, 233, 219)  # #efe9db inset surfaces
+INK = (26, 26, 26)        # #1a1a1a text + borders
+SOFT = (92, 86, 75)       # #5c564b secondary text
+ACCENT = (163, 84, 44)    # #a3542c rust
+ACCENT_D = (138, 71, 34)  # #8a4722
+OK = (44, 107, 70)        # #2c6b46
+OK_BG = (226, 240, 230)   # #e2f0e6
+WARN = (138, 90, 0)       # #8a5a00
+WARN_BG = (240, 232, 210) # #f0e8d2
+BAD = (160, 48, 48)       # #a03030
+BAD_BG = (243, 226, 226)  # #f3e2e2
+BLUE = (44, 84, 107)      # #2c546b
+BLUE_BG = (226, 232, 236) # #e2e8ec
 
 SS = 3
-W, H = 1180, 980
-img = Image.new("RGB", (W * SS, H * SS), BG)
+W, H = 1240, 980
+img = Image.new("RGB", (W * SS, H * SS), PAPER)
 d = ImageDraw.Draw(img)
 
 F_TITLE = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 30 * SS)
-F_BOX   = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 18 * SS)
+F_BOX = ImageFont.truetype("C:/Windows/Fonts/consolab.ttf", 18 * SS)
 F_SMALL = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 16 * SS)
-F_TINY  = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 14 * SS)
+F_TINY = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 14 * SS)
 
 
 def px(v):
     return v * SS
 
 
-def box(x, y, w, h, fill, outline=BORDER):
-    d.rectangle([px(x + 4), px(y + 4), px(x + w), px(y + h)], fill=SHADOW)
-    d.rectangle([px(x), px(y), px(x + w - 4), px(y + h - 4)], fill=fill)
-    d.rectangle([px(x), px(y), px(x + w - 4), px(y + h - 4)], outline=outline, width=2 * SS)
+def box(x, y, w, h, fill=PAPER, outline=INK, width=1):
+    """thin 1px square-cornered box, minimalist style"""
+    d.rectangle([px(x), px(y), px(x + w), px(y + h)], fill=fill,
+                outline=outline, width=width * SS)
 
 
 def text_c(cx, cy, s, font, fill):
@@ -47,112 +52,114 @@ def text_c(cx, cy, s, font, fill):
            s, font=font, fill=fill)
 
 
-def arrow(x1, y1, x2, y2, color=BORDER, width=2):
+def text_l(x, y, s, font, fill):
+    d.text((px(x), px(y)), s, font=font, fill=fill)
+
+
+def arrow(x1, y1, x2, y2, color=INK, width=1):
     d.line([px(x1), px(y1), px(x2), px(y2)], fill=color, width=width * SS)
     ang = math.atan2(y2 - y1, x2 - x1)
-    L = 11 * SS
+    L = 10 * SS
     for da in (0.45, -0.45):
         d.line([px(x2), px(y2),
                 x2 * SS - L * math.cos(ang + da), y2 * SS - L * math.sin(ang + da)],
                fill=color, width=width * SS)
 
 
-def vline_down(x, y1, y2, color=BORDER):
-    """vertical line with arrowhead pointing down"""
-    arrow(x, y1, x, y2, color)
+def hline(x, y, w, color=(221, 213, 194)):
+    d.line([px(x), px(y), px(x + w), px(y)], fill=color, width=SS)
 
 
 # ---------- title ----------
-text_c(W / 2, 34, "PaidLah — Schematic Workflow", F_TITLE, INK)
+text_c(W / 2, 36, "PaidLah — Schematic Workflow", F_TITLE, INK)
 
-# ---------- lanes ----------
-LANE_TOP, LANE_BOT = 62, 916
-MEMBER_X, MEMBER_W = 30, 500     # x, width
-COMMIT_X, COMMIT_W = 556, 594
-MX = MEMBER_X + MEMBER_W // 2    # member lane centre x = 280
-CX = COMMIT_X + COMMIT_W // 2    # committee lane centre x = 853
-BW = 430                          # committee box width
+# ---------- two columns ----------
+GAP = 80
+COL_W = 470
+COL1_X, COL2_X = 60, 60 + COL_W + GAP
+LANE_TOP, LANE_H = 84, 800
 
-for (x0, w), name, tint in (
-    ((MEMBER_X, MEMBER_W), "MEMBER  (no login)", SKY),
-    ((COMMIT_X, COMMIT_W), "COMMITTEE  (passcode)", AMBER),
-):
-    d.rectangle([px(x0), px(LANE_TOP), px(x0 + w), px(LANE_BOT)], fill=tint,
-                outline=BORDER, width=2 * SS)
-    text_c(x0 + w / 2, LANE_TOP + 24, name, F_BOX, INK)
+for cx, title in ((COL1_X, "MEMBER  ·  no login"), (COL2_X, "COMMITTEE  ·  passcode")):
+    text_l(cx, LANE_TOP, title, F_BOX, ACCENT_D)
+    hline(cx, LANE_TOP + 32, COL_W)
 
 
-def step_box(x_center, y, label, sub=None, fill=PAPER, w=BW):
-    box(x_center - w // 2, y, w, 66 if sub else 50, fill)
-    text_c(x_center, y + (25 if not sub else 22), label, F_BOX, INK)
+def step(x, y, num, head, sub=None, w=COL_W):
+    box(x, y, w, 74 if sub else 56)
+    text_l(x + 20, y + 14, f"{num}. {head}", F_BOX, INK)
     if sub:
-        text_c(x_center, y + 46, sub, F_TINY, MUTED)
-    return y + (66 if sub else 50)
+        text_l(x + 20, y + 44, sub, F_TINY, SOFT)
+    return y + (74 if sub else 56)
 
 
-# ---------- member lane ----------
-y = step_box(MX, 110, "1. Open sign-up link  /s/<code>", "from QR code or WhatsApp share", w=400)
-vline_down(MX, y + 2, y + 34)
-y = step_box(MX, y + 36, "2. Enter name, matric, phone", "+ upload DuitNow receipt screenshot", w=400)
+# ---------- member column ----------
+MY = LANE_TOP + 60
+MY = step(COL1_X, MY, 1, "Open sign-up link  /s/<code>",
+          "from QR code or WhatsApp share")
+arrow(COL1_X + 60, MY + 6, COL1_X + 60, MY + 36)
+MY = step(COL1_X, MY + 40, 2, "Enter name, matric, phone",
+          "+ upload DuitNow receipt screenshot")
 
-# ---------- committee lane ----------
-cy = step_box(CX, 110, "4. Unlock with 4-digit passcode  /e/<code>")
-vline_down(CX, cy + 2, cy + 34)
-cy = step_box(CX, cy + 36, "5. Dashboard — statuses, stats,", "receipt preview, one-tap approve / reject")
-vline_down(CX, cy + 2, cy + 34)
-cy = step_box(CX, cy + 36, "6. Refund partial / overpaid", "refund amount + time recorded")
-vline_down(CX, cy + 2, cy + 34)
-cy = step_box(CX, cy + 36, "7. Financial report  /e/<code>/report", "net collected, ledger, print to PDF")
-vline_down(CX, cy + 2, cy + 34)
-cy = step_box(CX, cy + 36, "8. Export attendee CSV", None)
+# ---------- engine (full width) ----------
+EY = MY + 60
+EX, EW = COL1_X, COL2_X + COL_W - COL1_X
+box(EX, EY, EW, 118, fill=PAPER2, outline=ACCENT_D, width=2)
+text_l(EX + 24, EY + 16, "3. OCR + AUTO-MATCH ENGINE", F_BOX, ACCENT_D)
+# three checks, one per line, short and scannable
+text_l(EX + 24, EY + 52, "RapidOCR reads amount, date, reference, recipient, account",
+       F_SMALL, INK)
+text_l(EX + 24, EY + 76, "dHash + SHA-256 catch edited or re-used screenshots",
+       F_SMALL, INK)
+text_l(EX + 24, EY + 100, "duplicates, wrong payee, stale dates, partial amounts",
+       F_SMALL, INK)
 
-# ---------- engine (member lane only) ----------
-EY = y + 42
-EX, EW = MEMBER_X + 24, MEMBER_W - 48     # 54..482
-box(EX, EY, EW, 128, PAPER, outline=BLUE_D)
-text_c(EX + EW / 2, EY + 26, "3. OCR + AUTO-MATCH ENGINE", F_BOX, BLUE_D)
-for i, line in enumerate((
-    "RapidOCR reads amount, date,",
-    "reference, recipient, account",
-    "dHash + SHA-256 catch edited or",
-    "re-used screenshots; duplicates,",
-    "wrong payee, stale date checked",
-)):
-    text_c(EX + EW / 2, EY + 52 + i * 15, line, F_TINY, MUTED)
+arrow(COL1_X + 60, MY + 6, COL1_X + 60, EY - 2)  # member flow into engine
 
-vline_down(MX, y + 2, EY - 2)  # member flow into engine
+# committee column resumes at top of its lane
+CY = LANE_TOP + 60
+CY = step(COL2_X, CY, 4, "Unlock with 4-digit passcode  /e/<code>")
+arrow(COL2_X + 60, CY + 6, COL2_X + 60, CY + 36)
+CY = step(COL2_X, CY + 40, 5, "Dashboard — statuses & stats",
+          "receipt preview · one-tap approve / reject")
 
-# engine feeds the committee dashboard (cross-lane)
-arrow(EX + EW - 2, EY + 64, CX - BW // 2 - 8, 110 + 33, MUTED)
-text_c((EX + EW + CX - BW // 2) / 2 + 10, EY + 40, "statuses appear on dashboard", F_TINY, MUTED)
+# engine feeds the committee dashboard (cross arrow)
+arrow(EX + EW - 8, EY + 59, COL2_X + COL_W - 60, CY - 40, color=SOFT)
+text_c(COL2_X + COL_W / 2, CY - 60, "statuses appear on dashboard", F_TINY, SOFT)
 
-# ---------- status outcomes ----------
-SY = EY + 128 + 30
-SW = 118
+# ---------- status outcomes (full width row under engine) ----------
+SY = EY + 118 + 56
+SW, S_GAP = 190, 38
 statuses = [
-    (EX,            "PAID",     GREEN, GREEN_D, "amount ok"),
-    (EX + 91,       "PARTIAL",  AMBER, AMBER_D, "re-upload"),
-    (EX + 182,      "MISMATCH", PINK,  PINK_D,  "flagged"),
-    (EX + 273,      "OVERPAID", SKY,   SKY_D,   "refund"),
+    ("PAID", "amount matches", OK, OK_BG),
+    ("PARTIAL", "re-upload", WARN, WARN_BG),
+    ("MISMATCH", "flagged", BAD, BAD_BG),
+    ("OVERPAID", "refund", BLUE, BLUE_BG),
 ]
-for x, name, tint, dark, sub in statuses:
-    box(x, SY, SW, 62, tint)
-    text_c(x + SW / 2, SY + 22, name, F_BOX, dark)
-    text_c(x + SW / 2, SY + 44, sub, F_TINY, MUTED)
+for i, (name, sub, fg, bg) in enumerate(statuses):
+    x = EX + i * (SW + S_GAP)
+    arrow(x + SW / 2, EY + 118, x + SW / 2, SY - 4, color=SOFT)
+    box(x, SY, SW, 64, fill=bg, outline=fg)
+    text_c(x + SW / 2, SY + 22, name, F_BOX, fg)
+    text_c(x + SW / 2, SY + 44, sub, F_TINY, SOFT)
 
-# fan-out arrows from engine bottom to each status
-for x, *_ in statuses:
-    arrow(MX if x == EX else None or x + SW / 2 if x != EX else MX,
-          EY + 128, x + SW / 2, SY - 2, MUTED, width=1)
+text_c(EX + EW / 2, SY + 64 + 22, "member re-uploads → re-checked", F_TINY, SOFT)
 
-# re-upload loop note
-text_c(EX + EW / 2, SY + 62 + 18, "member re-uploads → re-checked", F_TINY, MUTED)
+# ---------- committee column continues ----------
+CY2 = EY + 118 + 56 + 170
+CY2 = step(COL2_X, CY2, 6, "Refund partial / overpaid",
+           "refund amount + time recorded")
+arrow(COL2_X + 60, CY2 + 6, COL2_X + 60, CY2 + 36)
+CY2 = step(COL2_X, CY2 + 40, 7, "Financial report  /e/<code>/report",
+           "net collected · ledger · print to PDF")
+arrow(COL2_X + 60, CY2 + 6, COL2_X + 60, CY2 + 36)
+CY2 = step(COL2_X, CY2 + 40, 8, "Export attendee CSV")
 
-# statuses feed report too
-arrow(EX + 182 + SW / 2, SY + 62, CX - BW // 2 - 8, 470, MUTED)
+# statuses feed the report too
+arrow(COL1_X + COL_W - 60, SY + 64, COL2_X + 30, CY2 - 60, color=SOFT)
 
 # ---------- footer ----------
-text_c(W / 2, H - 30, "sign-up → OCR receipt → auto-match → verify → report", F_SMALL, MUTED)
+text_c(W / 2, H - 34, "sign-up → OCR receipt → auto-match → verify → report",
+       F_SMALL, SOFT)
 
 img = img.resize((W, H), Image.LANCZOS)
 img.save("docs/workflow.png")

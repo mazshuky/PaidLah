@@ -2,7 +2,7 @@
 {% block content %}
 <div class="hero">
   <h1>{{ ev['name'] }}</h1>
-  <p>{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ fmt_rm(ev['fee']) }}</p>
+  <p>{% if ev['date'] %}{{ ev['date'] | dmy }}{% if ev['time'] %} {{ ev['time'] | time_hm }}{% endif %} · {% endif %}{{ fmt_rm(ev['fee']) }}{% if ev['venue'] %} · {{ ev['venue'] }}{% endif %}</p>
 </div>
 
 <div class="statgrid">

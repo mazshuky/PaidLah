@@ -14,7 +14,8 @@
 <div class="card">
   <div class="kv"><span class="k">{{ t('event_code', lang) }}</span><span class="code-value">{{ ev['code'] }}</span></div>
   <div class="kv"><span class="k">{{ t('committee_passcode', lang) }}</span><span>{{ ev['passcode'] }}</span></div>
-  <div class="kv"><span class="k">{{ t('event_date', lang) }}</span><span>{{ ev['date'] | dmy }}</span></div>
+  <div class="kv"><span class="k">{{ t('event_date', lang) }}</span><span>{{ ev['date'] | dmy }}{% if ev['time'] %} {{ ev['time'] | time_hm }}{% endif %}</span></div>
+  <div class="kv"><span class="k">{{ t('venue', lang) }}</span><span>{{ ev['venue'] or '—' }}</span></div>
   <div class="kv"><span class="k">{{ t('event_fee', lang) }}</span><span>{{ fmt_rm(ev['fee']) }}</span></div>
   <div class="kv"><span class="k">{{ t('expected_recipient', lang) }}</span><span>{{ ev['expected_recipient'] or '—' }}</span></div>
   <p class="muted code-hint">{{ t('event_code_hint', lang) }}</p>

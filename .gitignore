@@ -10,3 +10,4 @@ test_uploads/
 node_modules/
 package-lock.json
 .vercel/
+slides/

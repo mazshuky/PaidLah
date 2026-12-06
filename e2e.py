@@ -398,6 +398,37 @@ class E2E(unittest.TestCase):
         r = c.get(f"/e/{E2E.event_code}/report")
         self.assertEqual(r.status_code, 302)
 
+    def test_14b_event_time_venue(self):
+        # create an event with time + venue and check they surface everywhere
+        r = self.client.post("/create", data={
+            "name": "Batik Workshop", "date": "2026-12-22", "time": "19:30",
+            "venue": "Dewan Sultan Iskandar, UTM", "fee": "10",
+            "passcode": "1234"}, content_type="multipart/form-data")
+        code = r.headers["Location"].split("/e/")[1].split("/")[0]
+        # signup page shows time + venue (force EN; earlier tests set ms)
+        r2 = self.client.get(f"/s/{code}?lang=en")
+        body = r2.data.decode()
+        self.assertIn("7:30 PM", body)
+        self.assertIn("Dewan Sultan Iskandar", body)
+        # dashboard hero
+        r3 = self.client.get(f"/e/{code}/dashboard?lang=en")
+        body3 = r3.data.decode()
+        self.assertIn("7:30 PM", body3)
+        self.assertIn("Dewan Sultan Iskandar", body3)
+        # report header
+        r4 = self.client.get(f"/e/{code}/report?lang=en")
+        body4 = r4.data.decode()
+        self.assertIn("7:30 PM", body4)
+        self.assertIn("Dewan Sultan Iskandar", body4)
+        # csv header row
+        r5 = self.client.get(f"/e/{code}/export.csv")
+        csv_text = r5.data.decode("utf-8-sig")
+        self.assertIn("venue: Dewan Sultan Iskandar", csv_text)
+        self.assertIn("time: 19:30", csv_text)
+        # Malay 24h time format
+        r6 = self.client.get(f"/s/{code}?lang=ms")
+        self.assertIn("19:30", r6.data.decode())
+
     def test_15_delete_event_flow(self):
         # create a throwaway event with one signup + receipt
         qr = make_receipt(["FAKE QR"], size=(300, 300))

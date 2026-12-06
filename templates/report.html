@@ -5,7 +5,7 @@
     <img class="brand-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="">
     <div>
       <h1 class="report-title">{{ t('report_title', lang) }}</h1>
-      <p class="muted">{{ ev['name'] }}{% if ev['date'] %} · {{ ev['date'] | dmy }}{% endif %}</p>
+      <p class="muted">{{ ev['name'] }}{% if ev['date'] %} · {{ ev['date'] | dmy }}{% if ev['time'] %} {{ ev['time'] | time_hm }}{% endif %}{% endif %}{% if ev['venue'] %} · {{ ev['venue'] }}{% endif %}</p>
     </div>
   </div>
   <p class="muted print-only">{{ t('generated_at', lang) }}: {{ generated_at }} · PaidLah</p>

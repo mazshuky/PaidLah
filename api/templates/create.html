@@ -8,6 +8,12 @@
   <label>{{ t('event_date', lang) }}</label>
   <input type="date" name="date">
 
+  <label>{{ t('event_time', lang) }}</label>
+  <input type="time" name="time">
+
+  <label>{{ t('venue', lang) }}</label>
+  <input type="text" name="venue" placeholder="{{ t('venue_ph', lang) }}">
+
   <label>{{ t('event_fee', lang) }}</label>
   <input type="number" name="fee" min="0" step="0.01" value="10" required>
   <div class="muted">{{ t('fee_optional', lang) }}</div>

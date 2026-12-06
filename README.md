@@ -47,8 +47,8 @@ images up to 8 MB; on the Vercel deploy the cap is 4 MB.
 
 ## How to run an event
 
-1. **Create event** (`/create`): name, date, fee (RM), a 4-digit committee
-   passcode, and optionally your DuitNow QR image.
+1. **Create event** (`/create`): name, date, start time, venue, fee (RM),
+   a 4-digit committee passcode, and optionally your DuitNow QR image.
 2. The dashboard opens. **Share the sign-up link** (or the generated QR
    code) with members — WhatsApp it to the club group.
 3. Members enter name, matric no., phone and upload their receipt
@@ -125,7 +125,7 @@ restarts.
 | `templates/` | Mobile-first pages (Jinja2) |
 | `static/` | Stylesheet, pixel logo, favicons |
 | `tests.py` | Unit tests: parsing, fraud checks, matching (59 tests) |
-| `e2e.py` | End-to-end tests through real OCR (23 tests) |
+| `e2e.py` | End-to-end tests through real OCR (24 tests) |
 | `docs/workflow.png` | Schematic workflow diagram |
 | `make_diagram.py` | Regenerates `docs/workflow.png` |
 | `api/` | Vercel serverless bundle: WSGI entry (`api/index.py`), bundled copies of the app, OCR models, and the vendored `rapidocr_onnxruntime` package |
