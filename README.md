@@ -8,6 +8,13 @@ and flags each sign-up as **Paid**, **Mismatch** (wrong amount or duplicate
 receipt), or **Pending** (no receipt) — so the treasurer no longer manually
 matches WhatsApp screenshots to names.
 
+**Live demo:** https://paidlah-six.vercel.app (data is ephemeral on the
+serverless deploy — see [Deploy to Vercel](#deploy-to-vercel)).
+
+## Workflow at a glance
+
+![PaidLah schematic workflow](docs/workflow.png)
+
 Two lanes, no logins for members:
 
 - **Member**: opens the shared sign-up link (`/s/<code>`), enters name /
@@ -24,14 +31,19 @@ Two lanes, no logins for members:
   refunds, then pulls the auto-generated financial report and the attendee
   CSV.
 
+`sign-up → OCR receipt → auto-match → verify → report`
+
+(Regenerate the diagram with `python make_diagram.py`.)
+
 ## Quick start
 
 ```bash
-pip install flask rapidocr-onnxruntime pillow segno
+pip install -r requirements.txt   # or: pip install flask rapidocr-onnxruntime pillow segno
 python app.py
 ```
 
-Then open **http://127.0.0.1:5000** in your browser.
+Then open **http://127.0.0.1:5000** in your browser. Local uploads accept
+images up to 8 MB; on the Vercel deploy the cap is 4 MB.
 
 ## How to run an event
 
@@ -111,10 +123,14 @@ restarts.
 | `ocr.py` | OCR + receipt field extraction, image hashing |
 | `translations.py` | English / Bahasa Melayu UI strings |
 | `templates/` | Mobile-first pages (Jinja2) |
-| `static/style.css` | Styling |
+| `static/` | Stylesheet, pixel logo, favicons |
 | `tests.py` | Unit tests: parsing, fraud checks, matching (59 tests) |
 | `e2e.py` | End-to-end tests through real OCR (23 tests) |
-| `make_diagram.py` | Regenerates `docs/workflow.png` (schematic) |
+| `docs/workflow.png` | Schematic workflow diagram |
+| `make_diagram.py` | Regenerates `docs/workflow.png` |
+| `api/` | Vercel serverless bundle: WSGI entry (`api/index.py`), bundled copies of the app, OCR models, and the vendored `rapidocr_onnxruntime` package |
+| `vercel.json` / `.vercelignore` | Deploy configuration and deploy exclusions |
+| `requirements.txt` | Dependencies (headless opencv for serverless) |
 
 ## Deploy to Vercel
 
@@ -153,7 +169,11 @@ python e2e.py     # full flow with real OCR on rendered receipt images
 ## Notes
 
 - Receipt images are downscaled to max 1600px wide and re-saved as JPEG
-  (max upload 8 MB). OCR handles Maybank2u, TNG eWallet, RHB, Boost style
-  receipts in English and Malay.
+  (max upload 8 MB locally). OCR handles Maybank2u, CIMB, TNG eWallet,
+  DuitNow, RHB, RytBank, Boost, GrabPay and ShopeePay style receipts in
+  English and Malay.
 - UI language toggles EN ⇄ BM via the button in the header (`?lang=`).
-- Data lives in `paidlah.db` (SQLite); images in `uploads/`.
+- Data lives in `paidlah.db` (SQLite); images in `uploads/`. Both paths are
+  overridable with `PAIDLAH_DB` / `PAIDLAH_UPLOADS`.
+- Event settings (rename, passcode, delete) live behind
+  Dashboard → Settings.
