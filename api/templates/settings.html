@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('settings', lang) }} · {{ ev['name'] }}</h1>
+
+<div class="card">
+  <h2>{{ t('event_name', lang) }}</h2>
+  <form method="post">
+    <input type="hidden" name="action" value="rename">
+    <input type="text" name="name" value="{{ ev['name'] }}">
+    <button class="btn ghost" type="submit">{{ t('save', lang) }}</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="kv"><span class="k">{{ t('event_code', lang) }}</span><span class="code-value">{{ ev['code'] }}</span></div>
+  <div class="kv"><span class="k">{{ t('committee_passcode', lang) }}</span><span>{{ ev['passcode'] }}</span></div>
+  <div class="kv"><span class="k">{{ t('event_date', lang) }}</span><span>{{ ev['date'] | dmy }}</span></div>
+  <div class="kv"><span class="k">{{ t('event_fee', lang) }}</span><span>{{ fmt_rm(ev['fee']) }}</span></div>
+  <div class="kv"><span class="k">{{ t('expected_recipient', lang) }}</span><span>{{ ev['expected_recipient'] or '—' }}</span></div>
+  <p class="muted code-hint">{{ t('event_code_hint', lang) }}</p>
+</div>
+
+<div class="card danger-card">
+  <h2>{{ t('delete_event', lang) }}</h2>
+  <p class="muted">{{ t('delete_warning', lang, code=ev['code'], signups=signup_count) }}</p>
+  <form method="post" onsubmit="return confirm('{{ t('delete_js_confirm', lang) }}')">
+    <input type="hidden" name="action" value="delete">
+    <label>{{ t('delete_confirm_label', lang, code=ev['code']) }}</label>
+    <input type="text" name="confirm" placeholder="{{ ev['code'] }}" autocomplete="off" required>
+    <button class="btn red" type="submit">{{ t('delete_event', lang) }}</button>
+  </form>
+</div>
+
+<p><a class="link" href="{{ url_for('dashboard', code=ev['code']) }}">← {{ t('dashboard', lang) }}</a></p>
+{% endblock %}

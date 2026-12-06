@@ -5,3 +5,8 @@ test_paidlah.db
 uploads/
 test_uploads/
 .idea/
+
+.vercel
+node_modules/
+package-lock.json
+.vercel/

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="report">
+  <div class="report-head">
+    <img class="brand-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="">
+    <div>
+      <h1 class="report-title">{{ t('report_title', lang) }}</h1>
+      <p class="muted">{{ ev['name'] }}{% if ev['date'] %} · {{ ev['date'] | dmy }}{% endif %}</p>
+    </div>
+  </div>
+  <p class="muted print-only">{{ t('generated_at', lang) }}: {{ generated_at }} · PaidLah</p>
+
+  <div class="statgrid report-stats">
+    <div class="stat money"><div class="num">{{ fmt_rm(summary.net) }}</div><div class="lbl">{{ t('net_collected', lang) }}</div></div>
+    <div class="stat green"><div class="num">{{ fmt_rm(summary.total_collected) }}</div><div class="lbl">{{ t('total_collected', lang) }}</div></div>
+    <div class="stat red"><div class="num">− {{ fmt_rm(summary.total_refunded) }}</div><div class="lbl">{{ t('total_refunded', lang) }}</div></div>
+    <div class="stat"><div class="num">{{ summary.total_signups }}</div><div class="lbl">{{ t('signups', lang) }}</div></div>
+    <div class="stat amber"><div class="num">{{ fmt_rm(summary.outstanding) }}</div><div class="lbl">{{ t('outstanding', lang) }}</div></div>
+    <div class="stat"><div class="num">{{ fmt_rm(summary.expected) }}</div><div class="lbl">{{ t('expected_total', lang) }}</div></div>
+  </div>
+
+  <div class="card">
+    <h2>{{ t('status_breakdown', lang) }}</h2>
+    <div class="kv"><span class="k">{{ t('fee_note', lang) }}</span><span>{{ fmt_rm(summary.fee) }}</span></div>
+    <div class="kv"><span class="k">{{ t('confirmed_lbl', lang) }}</span><span>{{ summary.confirmed }}</span></div>
+    <div class="kv"><span class="k">{{ t('partial', lang) }}</span><span>{{ summary.partial }}</span></div>
+    <div class="kv"><span class="k">{{ t('pending', lang) }}</span><span>{{ summary.pending }}</span></div>
+    <div class="kv"><span class="k">{{ t('mismatch', lang) }}</span><span>{{ summary.issues }}</span></div>
+    <div class="kv"><span class="k">{{ t('refunded', lang) }}</span><span>{{ summary.refunded }}</span></div>
+    {% if by_format %}
+    <div class="kv"><span class="k">{{ t('receipt_apps', lang) }}</span>
+      <span>{% for fmt, n in by_format.items() %}{{ fmt }} × {{ n }}{{ ", " if not loop.last }}{% endfor %}</span></div>
+    {% endif %}
+  </div>
+
+  <div class="card report-ledger">
+    <h2>{{ t('ledger', lang) }}</h2>
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>{{ t('name', lang) }}</th>
+          <th>{{ t('matric_no', lang) }}</th>
+          <th class="num-col">{{ t('amount', lang) }}</th>
+          <th>{{ t('status', lang) }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in signups %}
+        <tr>
+          <td>{{ s['name'] }}</td>
+          <td>{{ s['matric'] }}</td>
+          <td class="num-col">{{ fmt_rm(s['ocr_amount']) if s['ocr_amount'] is not none else '—' }}</td>
+          <td><span class="badge badge-{{ s['status'] }}">{{ t(s['status'], lang) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row-actions print-actions">
+    <button class="btn" onclick="window.print()">{{ t('print_pdf', lang) }}</button>
+    <a class="btn ghost" href="{{ url_for('export_csv', code=ev['code']) }}">{{ t('export_csv', lang) }}</a>
+    <a class="btn ghost" href="{{ url_for('dashboard', code=ev['code']) }}">{{ t('dashboard', lang) }}</a>
+  </div>
+</div>
+{% endblock %}

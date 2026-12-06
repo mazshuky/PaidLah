@@ -26,6 +26,18 @@ def _engine():
     global _ocr_engine
     if _ocr_engine is None:
         from rapidocr_onnxruntime import RapidOCR
+        # prefer models bundled with the app (serverless bundles strip
+        # data files from site-packages); fall back to the package default
+        import os
+        models_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+        if os.path.isdir(models_dir) and any(f.endswith(".onnx") for f in os.listdir(models_dir)):
+            det = os.path.join(models_dir, "ch_PP-OCRv3_det_infer.onnx")
+            rec = os.path.join(models_dir, "ch_PP-OCRv3_rec_infer.onnx")
+            cls = os.path.join(models_dir, "ch_ppocr_mobile_v2.0_cls_infer.onnx")
+            if all(os.path.exists(p) for p in (det, rec, cls)):
+                _ocr_engine = RapidOCR(
+                    det_model_path=det, rec_model_path=rec, cls_model_path=cls)
+                return _ocr_engine
         _ocr_engine = RapidOCR()
     return _ocr_engine
 

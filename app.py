@@ -21,9 +21,9 @@ import ocr
 from translations import t
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(BASE_DIR, "paidlah.db")
-UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
-MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB
+DB_PATH = os.environ.get("PAIDLAH_DB") or os.path.join(BASE_DIR, "paidlah.db")
+UPLOAD_DIR = os.environ.get("PAIDLAH_UPLOADS") or os.path.join(BASE_DIR, "uploads")
+MAX_UPLOAD_BYTES = int(os.environ.get("PAIDLAH_MAX_UPLOAD") or 8 * 1024 * 1024)  # 8 MB
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("PAIDLAH_SECRET") or secrets.token_hex(32)

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('create_event', lang) }}</h1>
+<form class="card" method="post" enctype="multipart/form-data">
+  <label>{{ t('event_name', lang) }}</label>
+  <input type="text" name="name" required placeholder="e.g. Silat Cekak Gala Night 2026">
+
+  <label>{{ t('event_date', lang) }}</label>
+  <input type="date" name="date">
+
+  <label>{{ t('event_fee', lang) }}</label>
+  <input type="number" name="fee" min="0" step="0.01" value="10" required>
+  <div class="muted">{{ t('fee_optional', lang) }}</div>
+
+  <label>{{ t('committee_passcode', lang) }}</label>
+  <input type="password" name="passcode" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="1234">
+  <div class="muted">{{ t('passcode_hint', lang) }}</div>
+
+  <label>{{ t('event_qr', lang) }}</label>
+  <input type="file" name="qr" accept="image/*">
+
+  <label>{{ t('expected_recipient', lang) }}</label>
+  <input type="text" name="expected_recipient" placeholder="e.g. AJK KELAB SILAT CEKAK / 12345678901234">
+  <div class="muted">{{ t('expected_recipient_hint', lang) }}</div>
+
+  <button class="btn" type="submit">{{ t('create_btn', lang) }}</button>
+</form>
+{% endblock %}
