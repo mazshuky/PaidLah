@@ -131,6 +131,8 @@ STRINGS = {
                    "ms": "Resit tidak dapat dibaca secara automatik — AJK akan semak secara manual."},
     "no_receipt": {"en": "No receipt uploaded yet.", "ms": "Resit belum dimuat naik."},
     "not_found": {"en": "Not found", "ms": "Tidak dijumpai"},
+    "event_deleted_link": {"en": "This event may have been deleted. Taking you back…",
+                            "ms": "Acara ini mungkin telah dipadam. Mengambil anda kembali…"},
     "back": {"en": "Back", "ms": "Kembali"},
     "event_full": {"en": "Event", "ms": "Acara"},
     "your_receipt": {"en": "Your receipt", "ms": "Resit anda"},

@@ -794,6 +794,14 @@ def uploads(fname):
 
 @app.errorhandler(404)
 def not_found(_e):
+    # a committee member hitting a deleted event's URL still carries a stale
+    # auth flag for that code — drop it so the session stays clean
+    m = re.search(r"^/e/([a-z0-9]+)/", request.path or "")
+    if m:
+        session.pop(f"auth_{m.group(1)}", None)
+    # dead event links auto-redirect home after a beat instead of dead-ending
+    if request.path and re.match(r"^/(e|s)/[a-z0-9]+", request.path):
+        return render_template("error.html", code=404, redirect_home=True), 404
     return render_template("error.html", code=404), 404
 
 
