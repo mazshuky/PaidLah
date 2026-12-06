@@ -112,8 +112,10 @@ only re-evaluates sign-ups the committee hasn't decided on yet.
   to confirm, then removes all sign-ups, receipts, and the QR image.
 
 This is intentionally simple for club use — don't run sensitive data
-through it. Set `PAIDLAH_SECRET` env var in production so sessions survive
-restarts.
+through it. `PAIDLAH_SECRET` (set as a Vercel env var on the deploy; a
+key file locally otherwise) keeps committee sessions alive across
+restarts and cold-starts — without it, every restart invalidates the
+passcode login.
 
 ## Project layout
 

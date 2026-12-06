@@ -32,7 +32,32 @@ TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
 DB_IS_REMOTE = bool(TURSO_URL and TURSO_TOKEN)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("PAIDLAH_SECRET") or secrets.token_hex(32)
+
+
+def _secret_key() -> str:
+    """Stable session secret: PAIDLAH_SECRET env var (set on Vercel), else a
+    key persisted to disk so restarts/cold-starts keep committee sessions
+    logged in instead of demanding the passcode again."""
+    env = os.environ.get("PAIDLAH_SECRET")
+    if env:
+        return env
+    import tempfile
+    key_path = os.path.join(tempfile.gettempdir(), "paidlah_secret_key")
+    try:
+        if os.path.exists(key_path):
+            with open(key_path, "r", encoding="utf-8") as f:
+                key = f.read().strip()
+            if key:
+                return key
+        key = secrets.token_hex(32)
+        with open(key_path, "w", encoding="utf-8") as f:
+            f.write(key)
+        return key
+    except OSError:
+        return secrets.token_hex(32)  # unwritable /tmp — session resets only
+
+
+app.secret_key = _secret_key()
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
 
 ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
