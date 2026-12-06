@@ -334,6 +334,31 @@ class TestFormatDetection(unittest.TestCase):
         self.assertEqual(parse_receipt("Ref.341230001234567")["reference"], "341230001234567")
 
 
+    def test_rytbank_rujukan_reference(self):
+        from ocr import parse_receipt
+        r = parse_receipt("RytBank\nRM 20.00\nRujukan: 556677889900\n06/12/2026 16:50")
+        self.assertEqual(r["reference"], "556677889900")
+        self.assertEqual(r["datetime"], "2026-12-06 16:50")
+
+    def test_rytbank_label_split_lines(self):
+        from ocr import parse_receipt
+        # OCR splits "Reference No:" and the value across two lines
+        r = parse_receipt("RytBank\nRM 20.00\nReference\nNo: 556677889900\n06/12/2026")
+        self.assertEqual(r["reference"], "556677889900")
+
+    def test_rytbank_txn_ref(self):
+        from ocr import parse_receipt
+        r = parse_receipt("RytBank\nRM 20.00\nTxn Ref: 556677889900\n06/12/2026")
+        self.assertEqual(r["reference"], "556677889900")
+
+    def test_spaced_date_ocr(self):
+        from ocr import parse_receipt
+        # OCR renders separators with spaces: "06 / 12 / 2026 16:50"
+        r = parse_receipt("RytBank\nRM 20.00\nRef: 556677889900\n06 / 12 / 2026 16:50")
+        self.assertEqual(r["reference"], "556677889900")
+        self.assertEqual(r["datetime"], "2026-12-06 16:50")
+
+
 class TestDateTimeAndRefVariants(unittest.TestCase):
     """Regression: labelled Time lines, Txn/Receipt ids and bare reference
     digits must fill the transfer-time and reference fields."""

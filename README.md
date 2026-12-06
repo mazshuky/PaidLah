@@ -126,7 +126,7 @@ passcode login.
 | `translations.py` | English / Bahasa Melayu UI strings |
 | `templates/` | Mobile-first pages (Jinja2) |
 | `static/` | Stylesheet, pixel logo, favicons |
-| `tests.py` | Unit tests: parsing, fraud checks, matching (59 tests) |
+| `tests.py` | Unit tests: parsing, fraud checks, matching (63 tests) |
 | `e2e.py` | End-to-end tests through real OCR (24 tests) |
 | `docs/workflow.png` | Schematic workflow diagram |
 | `make_diagram.py` | Regenerates `docs/workflow.png` |

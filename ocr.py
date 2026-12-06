@@ -106,10 +106,10 @@ _NEG_AMOUNT_RE = re.compile(r"-\s*(\d{1,4}(?:,\d{3})*(?:\.\d{1,2})?)\s*rm", re.I
 _REF_RE = re.compile(
     r"(?:ref(?:erence)?(?:\s*(?:no\.?|number|#|id))?\s*[:\-\.]?\s*"
     r"|trans(?:action)?\s*(?:id|no\.?|#)\s*[:\-]?\s*"
-    r"|txn\s*(?:id|no\.?|#)\s*[:\-]?\s*"
+    r"|txn\s*(?:id|ref|no\.?|#)\s*[:\-]?\s*"
     r"|receipt\s*(?:no\.?|number|#|id)\s*[:\-]?\s*"
     r"|(?:id|no\.?)\s+transaksi\s*[:\-]?\s*"
-    r"|no\.?\s*rujukan\s*[:\-]?\s*)"
+    r"|(?:no\.?\s*)?rujukan\s*[:\-]?\s*)"
     r"([A-Z0-9][A-Z0-9\-]{5,30})\b",
     re.I,
 )
@@ -155,8 +155,8 @@ _FORMAT_PATTERNS = [
 
 # Dates: 06/12/2026, 06-12-2026, 06 Dec 2026, 06 December 2026
 _DATE_PATTERNS = [
-    (re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?\b", re.I), "dmy_time"),
-    (re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b"), "dmy"),
+    (re.compile(r"\b(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?\b", re.I), "dmy_time"),
+    (re.compile(r"\b(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{2,4})\b"), "dmy"),
     (re.compile(r"\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b", re.I), "dword"),
 ]
 
@@ -217,6 +217,17 @@ def _parse_reference(lines: list[str]) -> str | None:
                     return max(digit_runs, key=len)
                 continue  # garbled label line — try the next one
             return ref
+    # label on one line, value on the next (OCR splits them)
+    label_re = re.compile(
+        r"(?:reference|ref|rujukan|txn|transaction|transaksi|receipt)"
+        r"(?:\s*(?:no\.?|no|number|#|id|ref))?\s*[:\-]?\s*$", re.I)
+    for i, line in enumerate(lines):
+        if label_re.search(line.strip()) and i + 1 < len(lines):
+            # next line may itself carry a small label ("No: 556677889900")
+            nxt = re.sub(r"^[A-Za-z#.]+\s*[:\-]?\s*", "", lines[i + 1].strip())
+            m = re.match(r"([A-Z0-9][A-Z0-9\-]{5,30})\b", nxt, re.I)
+            if m and any(c.isdigit() for c in m.group(1)):
+                return m.group(1).upper()
     # no labelled reference found: accept a bare long digit run that stands
     # alone on its own line (mobile receipts often show just the number)
     for line in lines:
