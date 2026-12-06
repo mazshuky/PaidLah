@@ -1,6 +1,7 @@
 """PaidLah — paid event sign-up management for Malaysian university clubs.
 
-Flask + SQLite. Server-rendered, mobile-first, bilingual (EN/MS).
+Flask + SQLite (local) or Turso/libSQL (hosted, serverless-persistent).
+Server-rendered, mobile-first, bilingual (EN/MS).
 """
 from __future__ import annotations
 
@@ -24,6 +25,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("PAIDLAH_DB") or os.path.join(BASE_DIR, "paidlah.db")
 UPLOAD_DIR = os.environ.get("PAIDLAH_UPLOADS") or os.path.join(BASE_DIR, "uploads")
 MAX_UPLOAD_BYTES = int(os.environ.get("PAIDLAH_MAX_UPLOAD") or 8 * 1024 * 1024)  # 8 MB
+
+# hosted database (Turso/libSQL over HTTPS) — set both to switch off local SQLite
+TURSO_URL = os.environ.get("TURSO_DATABASE_URL")
+TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
+DB_IS_REMOTE = bool(TURSO_URL and TURSO_TOKEN)
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("PAIDLAH_SECRET") or secrets.token_hex(32)
@@ -90,24 +96,170 @@ _MIGRATIONS = [
 ]
 
 
-def get_db() -> sqlite3.Connection:
+class _DictCursorRow:
+    """sqlite3.Row-alike built from a tuple + column names, so the app's
+    row["key"] pattern works identically on the turso driver. (Plain class —
+    subclassing sqlite3.Row breaks: its C constructor needs a real cursor.)"""
+
+    def __init__(self, columns, values):
+        self._columns = list(columns)
+        self._values = tuple(values)
+
+    def keys(self):
+        return self._columns
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return self._values[self._columns.index(key)]
+        return self._values[key]
+
+    def __len__(self):
+        return len(self._values)
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __repr__(self):
+        return repr(self._values)
+
+
+class _DictCursor:
+    """Wraps a DB-API cursor so fetchone/fetchall return _DictCursorRow."""
+
+    def __init__(self, cur):
+        self._cur = cur
+
+    def _wrap(self, row):
+        if row is None:
+            return None
+        cols = [d[0] for d in (self._cur.description or [])]
+        return _DictCursorRow(cols, row)
+
+    def execute(self, sql, params=()):
+        self._cur.execute(sql, params)
+        return self
+
+    def executemany(self, sql, seq):
+        self._cur.executemany(sql, seq)
+        return self
+
+    @property
+    def lastrowid(self):
+        return self._cur.lastrowid
+
+    @property
+    def rowcount(self):
+        return self._cur.rowcount
+
+    @property
+    def description(self):
+        return self._cur.description
+
+    def fetchone(self):
+        return self._wrap(self._cur.fetchone())
+
+    def fetchall(self):
+        return [self._wrap(r) for r in self._cur.fetchall()]
+
+    def __iter__(self):
+        while True:
+            row = self.fetchone()
+            if row is None:
+                return
+            yield row
+
+
+class _TursoConnection:
+    """Wraps a turso connection: execute() returns a _DictCursor so the
+    whole app can keep using row["name"]; commit/rollback/close pass
+    through. Holds the connection open (HTTP session) across requests."""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self._app_persistent = True
+
+    def execute(self, sql, params=()):
+        return _DictCursor(self._conn.cursor()).execute(sql, params or ())
+
+    def executescript(self, script):
+        for stmt in [s.strip() for s in script.split(";") if s.strip()]:
+            self._conn.cursor().execute(stmt)
+        return self
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        try:
+            self._conn.rollback()
+        except Exception:
+            pass
+
+    def close(self):
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+
+
+# one shared remote connection per process (HTTP session reuse)
+_remote_conn = None
+
+
+def get_db():
+    """Connection factory: local SQLite by default, Turso/libSQL when
+    TURSO_DATABASE_URL + TURSO_AUTH_TOKEN are set. Both expose the same
+    execute/commit/rollback surface used by the app."""
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
-        g.db.row_factory = sqlite3.Row
-        g.db.executescript(SCHEMA)
-        for table, column, ddl in _MIGRATIONS:
-            cols = {r["name"] for r in g.db.execute(f"PRAGMA table_info({table})")}
-            if column not in cols:
-                g.db.execute(ddl)
-        g.db.commit()
+        if DB_IS_REMOTE:
+            global _remote_conn
+            if _remote_conn is None:
+                import turso_serverless as ts
+                _remote_conn = _TursoConnection(
+                    ts.connect(TURSO_URL, auth_token=TURSO_TOKEN))
+                _init_schema(_remote_conn)
+            g.db = _remote_conn
+        else:
+            g.db = sqlite3.connect(DB_PATH)
+            g.db.row_factory = sqlite3.Row
+            _init_schema(g.db)
     return g.db
+
+
+def _table_columns(db, table: str) -> set:
+    """Column names for a table, portable across sqlite3 and libsql."""
+    try:
+        rows = db.execute(f"PRAGMA table_info({table})").fetchall()
+    except Exception:
+        rows = []
+    cols = set()
+    for r in rows:
+        # sqlite3.Row (name key) and turso Row (indexable) both work:
+        try:
+            cols.add(r["name"])
+        except (IndexError, KeyError, TypeError):
+            cols.add(r[1])
+    return cols
+
+
+def _init_schema(db):
+    """Create tables (if missing) and apply column migrations once."""
+    for stmt in [s.strip() for s in SCHEMA.split(";") if s.strip()]:
+        db.execute(stmt)
+    for table, column, ddl in _MIGRATIONS:
+        if column not in _table_columns(db, table):
+            db.execute(ddl)
+    db.commit()
 
 
 @app.teardown_appcontext
 def close_db(_exc):
     db = g.pop("db", None)
-    if db is not None:
-        db.close()
+    if db is not None and not getattr(db, "_app_persistent", False):
+        try:
+            db.close()
+        except Exception:
+            pass
 
 
 # --- helpers ----------------------------------------------------------------

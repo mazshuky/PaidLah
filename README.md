@@ -142,19 +142,26 @@ Live at **https://paidlah-six.vercel.app**. The whole app runs as one
 serverless Python function (`api/`) — templates, static assets, the OCR
 models, and the `rapidocr_onnxruntime` package are bundled with it.
 
+**Persistence via Turso (libSQL):** the deploy stores events and
+sign-ups in a hosted [Turso](https://turso.tech) database (open-source
+SQLite fork, free tier, no credit card) — data survives cold-starts.
+Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` environment variables to
+enable it; without them the app falls back to local SQLite (`paidlah.db`).
+Locally, run with SQLite — it's faster and needs nothing.
+
 **Serverless caveats:**
 
-- SQLite DB and uploaded receipts live in `/tmp` and are **ephemeral** —
-  they reset when the function cold-starts. Fine for demos; for a real
-  event, run on a long-lived host (Railway/Render/a VPS) or swap in a
-  hosted database.
+- Receipt *images* still live on the function's ephemeral filesystem —
+  upload, verify, and export during the event window; metadata and
+  statuses persist in Turso.
 - Receipt uploads are capped at 4 MB (Vercel's request-body limit is
   4.5 MB); most phone screenshots compress well below that after the
   app downscales them to 1600px JPEG.
 - `requirements.txt` vendors rapidocr's dependencies with
   `opencv-python-headless` (the GUI flavor needs `libxcb`, absent on
   Vercel) — the package itself is bundled in `api/` so its non-headless
-  dependency never gets installed.
+  dependency never gets installed. `turso_serverless` (pure Python,
+  DB-API over HTTPS) provides the hosted-DB driver.
 
 `app.py` honours `PAIDLAH_DB`, `PAIDLAH_UPLOADS` and `PAIDLAH_MAX_UPLOAD`
 environment variables, which `api/index.py` sets for serverless paths.
