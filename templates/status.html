@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ ev['name'] }}</h1>
+
+{% set status = s['status'] %}
+<div class="status-hero {{ status }}">
+  <div class="big">{{ t(status, lang) }}</div>
+  {% if status == 'pending' and not s['receipt_path'] %}
+    <p>{{ t('status_pending', lang) }}</p>
+  {% elif status == 'paid' %}
+    <p>{{ t('status_paid', lang, amount=fmt_rm(s['ocr_amount'])) }}</p>
+  {% elif status in ('partial', 'overpaid') %}
+    <p>{{ s['note'] or '—' }}</p>
+  {% elif status == 'mismatch' %}
+    <p>{{ t('status_mismatch', lang, reason=s['note'] or '—') }}</p>
+  {% elif status == 'approved' %}
+    <p>{{ t('status_approved', lang) }}</p>
+  {% elif status == 'refunded' %}
+    <p>{{ t('status_refunded', lang, amount=fmt_rm(s['refund_amount'])) }}</p>
+  {% elif status == 'rejected' %}
+    <p>{{ t('status_rejected', lang, reason=s['note'] or '—') }}</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="kv"><span class="k">{{ t('name', lang) }}</span><span>{{ s['name'] }}</span></div>
+  <div class="kv"><span class="k">{{ t('matric_no', lang) }}</span><span>{{ s['matric'] }}</span></div>
+  {% if s['ocr_amount'] is not none %}
+  <div class="kv"><span class="k">{{ t('amount', lang) }}</span><span>{{ fmt_rm(s['ocr_amount']) }}</span></div>
+  {% endif %}
+  {% if s['ocr_reference'] %}
+  <div class="kv"><span class="k">{{ t('reference', lang) }}</span><span>{{ s['ocr_reference'] }}</span></div>
+  {% endif %}
+  {% if s['ocr_datetime'] %}
+  <div class="kv"><span class="k">{{ t('receipt_time', lang) }}</span><span>{{ s['ocr_datetime'] }}</span></div>
+  {% endif %}
+  {% if s['ocr_format'] %}
+  <div class="kv"><span class="k">{{ t('format', lang) }}</span><span>{{ s['ocr_format'] }}</span></div>
+  {% endif %}
+  {% if s['refund_amount'] is not none %}
+  <div class="kv refund-kv"><span class="k">{{ t('refund_amount_lbl', lang) }}</span><span>− {{ fmt_rm(s['refund_amount']) }}</span></div>
+  {% endif %}
+</div>
+
+{% if s['receipt_path'] %}
+<div class="card">
+  <h2>{{ t('your_receipt', lang) }}</h2>
+  <img class="receipt-img" src="{{ url_for('uploads', fname=s['receipt_path']) }}" alt="receipt">
+</div>
+{% endif %}
+
+{% if s['status'] in ('pending', 'partial', 'mismatch', 'overpaid') %}
+<form class="card" method="post" enctype="multipart/form-data">
+  <h2>{{ t('reupload_title', lang) if s['receipt_path'] else t('upload_receipt', lang) }}</h2>
+  <input type="file" name="receipt" accept="image/*" capture="environment" required>
+  <button class="btn" type="submit">{{ t('upload_receipt_btn', lang) }}</button>
+</form>
+{% endif %}
+
+<div class="card qr-wrap">
+  {% if ev['qr_path'] %}
+  <img src="{{ url_for('uploads', fname=ev['qr_path']) }}" alt="DuitNow QR">
+  <p class="muted">{{ t('scan_qr', lang, fee=fmt_rm(ev['fee'])) }}</p>
+  {% endif %}
+</div>
+{% endblock %}

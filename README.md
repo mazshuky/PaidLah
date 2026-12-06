@@ -1,1 +1,132 @@
 # PaidLah
+
+Paid event sign-up management for Malaysian university club committees.
+
+Members sign up via a shareable link and upload their DuitNow receipt
+screenshot. The app reads the receipt with OCR, auto-matches the amount,
+and flags each sign-up as **Paid**, **Mismatch** (wrong amount or duplicate
+receipt), or **Pending** (no receipt) — so the treasurer no longer manually
+matches WhatsApp screenshots to names.
+
+Two lanes, no logins for members:
+
+- **Member**: opens the shared sign-up link (`/s/<code>`), enters name /
+  matric / phone and uploads their DuitNow receipt screenshot.
+- **The engine**: OCR reads the receipt (amount, date, reference, recipient,
+  account), then fraud checks run — duplicate images, duplicate reference
+  numbers, edited screenshots (perceptual hash), wrong recipient, stale
+  dates — and the amount is compared to the fee. Every sign-up lands in one
+  of four states: **Paid** (amount matches), **Partial** (underpaid — the
+  member re-uploads), **Mismatch** (flagged for the committee), or
+  **Overpaid** (refund due).
+- **Committee**: unlocks the dashboard with the event's 4-digit passcode,
+  reviews statuses with receipt previews and one-tap approve/reject, marks
+  refunds, then pulls the auto-generated financial report and the attendee
+  CSV.
+
+## Quick start
+
+```bash
+pip install flask rapidocr-onnxruntime pillow segno
+python app.py
+```
+
+Then open **http://127.0.0.1:5000** in your browser.
+
+## How to run an event
+
+1. **Create event** (`/create`): name, date, fee (RM), a 4-digit committee
+   passcode, and optionally your DuitNow QR image.
+2. The dashboard opens. **Share the sign-up link** (or the generated QR
+   code) with members — WhatsApp it to the club group.
+3. Members enter name, matric no., phone and upload their receipt
+   screenshot. No login needed.
+4. Watch sign-ups come in on the dashboard: status badges, stats
+   (paid / pending / total RM collected), receipt preview, one-tap
+   approve/reject.
+5. **Export CSV** for your attendee list.
+6. Open the **Financial report** (dashboard → Financial report) for the
+   auto-generated summary: net collected, total collected, total refunded,
+   unconfirmed amounts, expected total, a status breakdown with receipt-app
+   counts, and a full per-person payment ledger. Use **Print / Save as PDF**
+   to hand the treasurer a clean paper trail — the print layout strips the
+   app chrome automatically.
+
+## The auto-matcher
+
+For each uploaded receipt the app:
+
+- OCRs the image (RapidOCR, runs locally, no internet needed) and extracts
+  amount, date/time, reference number, recipient name, account number, and
+  which app produced the receipt (Maybank2u, CIMB, TNG eWallet, DuitNow,
+  RHB, RytBank, Boost, GrabPay, ShopeePay).
+- Compares the amount to the event fee → **Paid** if it matches, **Partial**
+  (underpaid) or **Overpaid** otherwise, with the difference spelled out.
+- Detects duplicates by exact image hash **and** reference number — if two
+  people submit the same transfer, the second is flagged **Mismatch** and
+  the note names the original submitter.
+- Detects edited or re-used screenshots with perceptual hashing (dHash):
+  a photoshopped or re-saved copy of someone's receipt still hashes close
+  to the original, even with different file bytes.
+- If you set an *expected recipient* when creating the event, receipts paid
+  to any other name or account number are flagged with the mismatch shown.
+- Receipts dated long before the event was created (90+ days) are flagged
+  as possibly re-used.
+- Receipts that OCR can't confidently read → **Mismatch** so a human checks
+  it (committee can still approve with one tap).
+
+### Partial payments & refunds
+
+- Someone pays RM 15 instead of RM 20 → their status page shows **Partial**
+  with "short RM 5.00" and an upload form to submit the corrected receipt;
+  re-uploading re-runs all checks automatically.
+- Overpaid (e.g. RM 25 for a RM 20 event) → the dashboard shows a **Refund**
+  button; marking a refund records the amount and time, the member's page
+  shows "Your payment of RM 25.00 has been refunded", and the dashboard
+  tracks the total refunded alongside total collected.
+
+Committee decisions (approve/reject/refund) always stick; auto-matching
+only re-evaluates sign-ups the committee hasn't decided on yet.
+
+## Security model (MVP)
+
+- Members need no login; each sign-up gets a secret token URL for its
+  status page — don't lose it.
+- Committee functions sit behind a per-event 4-digit passcode (stored in a
+   session cookie).
+- Receipts are served from the `uploads/` directory with path traversal
+  blocked.
+- Deleting an event (Settings → Delete event) requires typing the event code
+  to confirm, then removes all sign-ups, receipts, and the QR image.
+
+This is intentionally simple for club use — don't run sensitive data
+through it. Set `PAIDLAH_SECRET` env var in production so sessions survive
+restarts.
+
+## Project layout
+
+| File | Purpose |
+|---|---|
+| `app.py` | Flask app: routes, DB, auto-match classifier |
+| `ocr.py` | OCR + receipt field extraction, image hashing |
+| `translations.py` | English / Bahasa Melayu UI strings |
+| `templates/` | Mobile-first pages (Jinja2) |
+| `static/style.css` | Styling |
+| `tests.py` | Unit tests: parsing, fraud checks, matching (59 tests) |
+| `e2e.py` | End-to-end tests through real OCR (23 tests) |
+| `make_diagram.py` | Regenerates `docs/workflow.png` (schematic) |
+
+## Tests
+
+```bash
+python tests.py   # unit tests, fast
+python e2e.py     # full flow with real OCR on rendered receipt images
+```
+
+## Notes
+
+- Receipt images are downscaled to max 1600px wide and re-saved as JPEG
+  (max upload 8 MB). OCR handles Maybank2u, TNG eWallet, RHB, Boost style
+  receipts in English and Malay.
+- UI language toggles EN ⇄ BM via the button in the header (`?lang=`).
+- Data lives in `paidlah.db` (SQLite); images in `uploads/`.

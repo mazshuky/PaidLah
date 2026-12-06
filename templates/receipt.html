@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t('view_receipt', lang) }} · {{ s['name'] }}</h1>
+<div class="card">
+  <div class="kv"><span class="k">{{ t('matric_no', lang) }}</span><span>{{ s['matric'] }}</span></div>
+  <div class="kv"><span class="k">{{ t('phone', lang) }}</span><span>{{ s['phone'] }}</span></div>
+  <div class="kv"><span class="k">{{ t('amount', lang) }}</span><span>{{ fmt_rm(s['ocr_amount']) }}</span></div>
+  <div class="kv"><span class="k">{{ t('reference', lang) }}</span><span>{{ s['ocr_reference'] or '—' }}</span></div>
+  <div class="kv"><span class="k">{{ t('receipt_time', lang) }}</span><span>{{ s['ocr_datetime'] or '—' }}</span></div>
+  {% if s['ocr_format'] %}
+  <div class="kv"><span class="k">{{ t('format', lang) }}</span><span>{{ s['ocr_format'] }}</span></div>
+  {% endif %}
+  {% if s['ocr_recipient'] %}
+  <div class="kv"><span class="k">{{ t('recipient', lang) }}</span><span>{{ s['ocr_recipient'] }}</span></div>
+  {% endif %}
+  {% if s['ocr_account'] %}
+  <div class="kv"><span class="k">{{ t('account', lang) }}</span><span>{{ s['ocr_account'] }}</span></div>
+  {% endif %}
+  {% if s['refund_amount'] is not none %}
+  <div class="kv refund-kv"><span class="k">{{ t('refund_amount_lbl', lang) }}</span><span>− {{ fmt_rm(s['refund_amount']) }}</span></div>
+  {% endif %}
+  <div class="kv"><span class="k">{{ t(s['status'], lang) }}</span><span class="badge badge-{{ s['status'] }}">{{ t(s['status'], lang) }}</span></div>
+  {% if s['note'] %}<div class="note">{{ s['note'] }}</div>{% endif %}
+</div>
+
+<div class="card">
+  <img class="receipt-img" src="{{ url_for('uploads', fname=s['receipt_path']) }}" alt="receipt">
+</div>
+
+<div class="row-actions">
+  <a class="btn green" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='approve') }}">{{ t('approve', lang) }}</a>
+  {% if s['status'] in ('overpaid', 'partial') %}
+  <a class="btn blue" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='refund') }}">{{ t('refund', lang) }}</a>
+  {% endif %}
+  <a class="btn red" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='reject') }}">{{ t('reject', lang) }}</a>
+</div>
+<p style="margin-top:16px"><a class="link" href="{{ url_for('dashboard', code=ev['code']) }}">← {{ t('dashboard', lang) }}</a></p>
+{% endblock %}

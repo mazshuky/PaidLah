@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ ev['name'] }}</h1>
+<p class="muted">{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ t('fee_note', lang) }}: <strong>{{ fmt_rm(ev['fee']) }}</strong></p>
+
+<div class="card">
+  <h2>{{ t('how_to_pay', lang) }}</h2>
+  {% if ev['qr_path'] %}
+  <div class="qr-wrap"><img src="{{ url_for('uploads', fname=ev['qr_path']) }}" alt="DuitNow QR"></div>
+  {% endif %}
+  <p class="muted">{{ t('scan_qr', lang, fee=fmt_rm(ev['fee'])) }}</p>
+</div>
+
+<form class="card" method="post" enctype="multipart/form-data">
+  <label>{{ t('your_name', lang) }}</label>
+  <input type="text" name="name" required autocomplete="name">
+
+  <label>{{ t('matric_no', lang) }}</label>
+  <input type="text" name="matric" required autocomplete="off">
+
+  <label>{{ t('phone', lang) }}</label>
+  <input type="tel" name="phone" required autocomplete="tel" inputmode="tel">
+
+  <label>{{ t('upload_receipt', lang) }} ({{ t('pending', lang) }})</label>
+  <input type="file" name="receipt" accept="image/*" capture="environment">
+
+  <button class="btn" type="submit">{{ t('signup_btn', lang) }}</button>
+</form>
+{% endblock %}

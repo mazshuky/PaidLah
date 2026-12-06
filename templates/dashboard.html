@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero">
+  <h1>{{ ev['name'] }}</h1>
+  <p>{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ fmt_rm(ev['fee']) }}</p>
+</div>
+
+<div class="statgrid">
+  <div class="stat green"><div class="num">{{ stats.paid }}</div><div class="lbl">{{ t('paid', lang) }}</div></div>
+  <div class="stat amber"><div class="num">{{ stats.pending }}</div><div class="lbl">{{ t('pending', lang) }}</div></div>
+  <div class="stat red"><div class="num">{{ stats.mismatch }}</div><div class="lbl">{{ t('mismatch', lang) }}</div></div>
+  <div class="stat amber"><div class="num">{{ stats.partial }}</div><div class="lbl">{{ t('partial', lang) }}</div></div>
+  <div class="stat"><div class="num">{{ stats.total }}</div><div class="lbl">{{ t('signups', lang) }}</div></div>
+  <div class="stat money"><div class="num">{{ fmt_rm(stats.collected) }}</div><div class="lbl">{{ t('total_collected', lang) }}</div></div>
+</div>
+{% if stats.refunded %}
+<div class="statgrid">
+  <div class="stat red"><div class="num">{{ stats.refunded }}</div><div class="lbl">{{ t('refunded', lang) }}</div></div>
+  <div class="stat money"><div class="num">− {{ fmt_rm(stats.refunded_total) }}</div><div class="lbl">{{ t('total_refunded', lang) }}</div></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>{{ t('share_link', lang) }}</h2>
+  <div class="sharebox">
+    <span id="sharelink" class="muted">{{ base_url }}</span>
+    <button class="copybtn" type="button" onclick="copyLink(this)">{{ 'Copy' if lang == 'en' else 'Salin' }}</button>
+  </div>
+  <div class="kv"><span class="k">{{ t('event_code', lang) }}</span><span class="code-value">{{ ev['code'] }}</span></div>
+  {% if qr_svg %}
+  <div class="qr-wrap">
+    <img src="data:image/svg+xml;base64,{{ qr_svg }}" alt="QR" width="180">
+  </div>
+  {% endif %}
+</div>
+
+<div class="dashnav">
+  <a href="{{ url_for('report', code=ev['code']) }}">{{ t('view_report', lang) }}</a>
+  <a href="{{ url_for('export_csv', code=ev['code']) }}">{{ t('export_csv', lang) }}</a>
+  <a href="{{ url_for('settings', code=ev['code']) }}">{{ t('settings', lang) }}</a>
+</div>
+
+<div class="filters">
+  <a href="{{ url_for('dashboard', code=ev['code']) }}" class="{{ 'active' if not filter_status }}">{{ t('all', lang) }}</a>
+  {% for st in ['paid', 'pending', 'partial', 'mismatch', 'overpaid', 'refunded', 'approved', 'rejected'] %}
+  <a href="{{ url_for('dashboard', code=ev['code'], status=st) }}" class="{{ 'active' if filter_status == st }}">{{ t(st, lang) }}</a>
+  {% endfor %}
+</div>
+
+{% if not signups %}
+<div class="card center muted">{{ t('no_signups', lang) }}</div>
+{% endif %}
+
+{% for s in signups %}
+<div class="signup-item">
+  <div class="top">
+    <span class="name">{{ s['name'] }}</span>
+    <span class="badge badge-{{ s['status'] }}">{{ t(s['status'], lang) }}</span>
+  </div>
+  <div class="meta">{{ s['matric'] }} · {{ s['phone'] }} · {{ s['created_at'][:16] }}</div>
+  {% if s['ocr_amount'] is not none %}
+  <div class="meta">{{ t('amount', lang) }}: {{ fmt_rm(s['ocr_amount']) }}{% if s['ocr_reference'] %} · {{ t('reference', lang) }}: {{ s['ocr_reference'] }}{% endif %}{% if s['ocr_format'] %} · {{ s['ocr_format'] }}{% endif %}</div>
+  {% endif %}
+  {% if s['status'] == 'refunded' and s['refund_amount'] is not none %}
+  <div class="meta refund-meta">{{ t('refund_amount_lbl', lang) }}: {{ fmt_rm(s['refund_amount']) }} · {{ s['refunded_at'][:16] }}</div>
+  {% endif %}
+  {% if s['note'] %}<div class="note">{{ s['note'] }}</div>{% endif %}
+  <div class="row-actions">
+    {% if s['receipt_path'] %}
+    <a class="btn ghost small" href="{{ url_for('receipt_view', code=ev['code'], sid=s['id']) }}">{{ t('view_receipt', lang) }}</a>
+    {% else %}
+    <span class="btn ghost small muted">{{ t('no_receipt', lang) }}</span>
+    {% endif %}
+    {% if s['status'] != 'approved' %}
+    <a class="btn green small" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='approve') }}">{{ t('approve', lang) }}</a>
+    {% endif %}
+    {% if s['status'] in ('overpaid', 'partial') and s['status'] != 'refunded' %}
+    <a class="btn blue small" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='refund') }}">{{ t('refund', lang) }}</a>
+    {% endif %}
+    {% if s['status'] != 'rejected' %}
+    <a class="btn red small" href="{{ url_for('decide', code=ev['code'], sid=s['id'], action='reject') }}">{{ t('reject', lang) }}</a>
+    {% endif %}
+    {% if s['status'] in ('approved', 'rejected', 'refunded') %}
+    <a class="btn ghost small" href="{{ url_for('reset_decision', code=ev['code'], sid=s['id']) }}">↺</a>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+
+<script>
+function copyLink(btn) {
+  var text = document.getElementById('sharelink').textContent.trim();
+  navigator.clipboard.writeText(text).then(function() {
+    btn.textContent = '{{ "Copied!" if lang == "en" else "Disalin!" }}';
+    setTimeout(function() { btn.textContent = '{{ "Copy" if lang == "en" else "Salin" }}'; }, 1500);
+  });
+}
+</script>
+{% endblock %}

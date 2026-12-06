@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero">
+  <img class="hero-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="PaidLah logo">
+  <h1>{{ app_name }}</h1>
+  <p>{{ t('tagline', lang) }}</p>
+  <a class="btn" href="{{ url_for('create') }}">{{ t('create_event', lang) }}</a>
+</div>
+
+{% if events %}
+<div class="card">
+  <h2>{{ t('dashboard', lang) }}</h2>
+  {% for ev in events %}
+  <a class="home-event" href="{{ url_for('event_passcode', code=ev['code']) if not authed[ev['code']] else url_for('dashboard', code=ev['code']) }}">
+    <span>
+      <span class="nm">{{ ev['name'] }}</span>
+      <div class="dt">{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ fmt_rm(ev['fee']) }}</div>
+    </span>
+    <span class="badge badge-pending">{{ 'AJK' if authed[ev['code']] else '→' }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

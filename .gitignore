@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+paidlah.db
+test_paidlah.db
+uploads/
+test_uploads/
+.idea/

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }}{% if title %} · {{ title }}{% endif %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-64.png') }}">
+<meta name="theme-color" content="#f5f1e8">
+</head>
+<body>
+<div class="topbar">
+  <a class="brand" href="{{ url_for('home') }}">
+    <img class="brand-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="PaidLah logo">
+    {{ app_name }}
+  </a>
+  <a class="lang-switch" href="{{ toggle_lang_url() }}">{{ 'BM' if lang == 'en' else 'EN' }}</a>
+</div>
+<main class="page">
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="flash flash-{{ category }}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<footer class="footer">{{ t('tagline', lang) }}</footer>
+</body>
+</html>

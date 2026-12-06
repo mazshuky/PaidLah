@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ ev['name'] }}</h2>
+  <p class="muted">{% if ev['date'] %}{{ ev['date'] | dmy }} · {% endif %}{{ fmt_rm(ev['fee']) }}</p>
+</div>
+<form class="card" method="post">
+  <h2>{{ t('enter_passcode', lang) }}</h2>
+  <input type="password" name="passcode" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+         required placeholder="••••" autofocus>
+  <div class="muted">{{ t('passcode_hint', lang) }}</div>
+  <button class="btn" type="submit">{{ t('unlock', lang) }}</button>
+</form>
+{% endblock %}
