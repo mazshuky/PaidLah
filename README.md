@@ -149,11 +149,13 @@ Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` environment variables to
 enable it; without them the app falls back to local SQLite (`paidlah.db`).
 Locally, run with SQLite — it's faster and needs nothing.
 
-**Serverless caveats:**
+**Serverless notes:**
 
-- Receipt *images* still live on the function's ephemeral filesystem —
-  upload, verify, and export during the event window; metadata and
-  statuses persist in Turso.
+- Receipt images are stored as BLOBs in Turso too (`receipt_blobs`
+  table, ~50–200 KB each after the 1600px JPEG downscale) and served
+  from `/uploads/<name>` — they survive cold-starts just like the
+  metadata. Deleting an event or re-uploading a receipt removes the
+  blobs. Free-tier headroom: ~9 GB ≈ tens of thousands of receipts.
 - Receipt uploads are capped at 4 MB (Vercel's request-body limit is
   4.5 MB); most phone screenshots compress well below that after the
   app downscales them to 1600px JPEG.

@@ -81,6 +81,11 @@ CREATE TABLE IF NOT EXISTS signups (
 CREATE INDEX IF NOT EXISTS idx_signups_event ON signups(event_id);
 CREATE INDEX IF NOT EXISTS idx_signups_ref ON signups(event_id, ocr_reference);
 CREATE INDEX IF NOT EXISTS idx_signups_phash ON signups(event_id, receipt_phash);
+CREATE TABLE IF NOT EXISTS receipt_blobs (
+    fname TEXT PRIMARY KEY,
+    data BLOB NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 # migrations for databases created before these columns existed
@@ -286,9 +291,9 @@ def fmt_rm(amount: float | None) -> str:
 
 
 def save_image(data: bytes, prefix: str) -> str:
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
-    fname = f"{prefix}_{secrets.token_hex(6)}.jpg"
-    path = os.path.join(UPLOAD_DIR, fname)
+    """Persist an image; returns the logical filename. Local mode writes to
+    UPLOAD_DIR; remote (Turso) mode stores the bytes in receipt_blobs so
+    images survive cold-starts alongside the metadata."""
     from PIL import Image
     img = Image.open(io.BytesIO(data))
     # downscale huge screenshots, keep quality for readability
@@ -296,8 +301,39 @@ def save_image(data: bytes, prefix: str) -> str:
         ratio = 1600 / img.width
         img = img.resize((1600, int(img.height * ratio)))
     img = img.convert("RGB")
-    img.save(path, "JPEG", quality=85)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=85)
+    jpeg = buf.getvalue()
+
+    fname = f"{prefix}_{secrets.token_hex(6)}.jpg"
+    if DB_IS_REMOTE:
+        db = get_db()
+        db.execute("INSERT INTO receipt_blobs (fname, data, created_at) VALUES (?,?,?)",
+                   (fname, jpeg, now_iso()))
+        db.commit()
+    else:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        with open(os.path.join(UPLOAD_DIR, fname), "wb") as f:
+            f.write(jpeg)
     return fname
+
+
+
+
+def delete_image(fname):
+    """Remove an image from the active store (file or blob); best effort."""
+    if not fname:
+        return
+    if DB_IS_REMOTE:
+        db = get_db()
+        db.execute("DELETE FROM receipt_blobs WHERE fname = ?", (fname,))
+        db.commit()
+    else:
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, fname))
+        except OSError:
+            pass
+
 
 
 def get_event_or_404(code: str):
@@ -817,17 +853,11 @@ def settings(ev):
             for s in db.execute("SELECT receipt_path FROM signups WHERE event_id = ?",
                                 (ev["id"],)).fetchall():
                 if s["receipt_path"]:
-                    try:
-                        os.remove(os.path.join(UPLOAD_DIR, s["receipt_path"]))
-                    except OSError:
-                        pass
+                    delete_image(s["receipt_path"])
             db.execute("DELETE FROM signups WHERE event_id = ?", (ev["id"],))
             db.execute("DELETE FROM events WHERE id = ?", (ev["id"],))
             if ev["qr_path"]:
-                try:
-                    os.remove(os.path.join(UPLOAD_DIR, ev["qr_path"]))
-                except OSError:
-                    pass
+                delete_image(ev["qr_path"])
             db.commit()
             session.pop(f"auth_{ev['code']}", None)
             flash_t("event_deleted", "success")
@@ -910,10 +940,7 @@ def status(code, token):
                 receipt_path = save_image(data, "rc")
                 ocr_data = ocr.process_receipt(data)
                 if s["receipt_path"]:
-                    try:
-                        os.remove(os.path.join(UPLOAD_DIR, s["receipt_path"]))
-                    except OSError:
-                        pass
+                    delete_image(s["receipt_path"])
                 db.execute(
                     "UPDATE signups SET receipt_path=?, receipt_hash=?, receipt_phash=?, "
                     "ocr_amount=?, ocr_reference=?, ocr_datetime=?, ocr_recipient=?, "
@@ -937,10 +964,16 @@ def status(code, token):
 
 @app.route("/uploads/<path:fname>")
 def uploads(fname):
-    # only serve files from the uploads dir, block traversal
+    # block traversal; only plain names from our own save_image()
     safe = os.path.normpath(fname)
     if safe.startswith("..") or os.path.isabs(safe) or "/" in safe or "\\" in safe:
         abort(400)
+    if DB_IS_REMOTE:
+        row = get_db().execute("SELECT data FROM receipt_blobs WHERE fname = ?",
+                               (safe,)).fetchone()
+        if row:
+            return send_file(io.BytesIO(bytes(row["data"])), mimetype="image/jpeg")
+        abort(404)
     return send_file(os.path.join(UPLOAD_DIR, safe), mimetype="image/jpeg")
 
 
