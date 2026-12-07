@@ -209,7 +209,15 @@ class _TursoConnection:
         self._app_persistent = True
 
     def execute(self, sql, params=()):
-        return _DictCursor(self._conn.cursor()).execute(sql, params or ())
+        try:
+            return _DictCursor(self._conn.cursor()).execute(sql, params or ())
+        except Exception as e:
+            # Hrana stream expired mid-request: reconnect once and retry
+            if "stream not found" not in str(e).lower():
+                raise
+            import turso_serverless as ts
+            self._conn = ts.connect(TURSO_URL, auth_token=TURSO_TOKEN)
+            return _DictCursor(self._conn.cursor()).execute(sql, params or ())
 
     def executescript(self, script):
         for stmt in [s.strip() for s in script.split(";") if s.strip()]:
@@ -232,8 +240,27 @@ class _TursoConnection:
             pass
 
 
-# one shared remote connection per process (HTTP session reuse)
+# one shared remote connection per process (HTTP session reuse). The Hrana
+# stream underneath can expire while a serverless instance idles — detected
+# and reconnected lazily by get_db().
 _remote_conn = None
+
+
+def _new_remote_conn():
+    import turso_serverless as ts
+    conn = _TursoConnection(ts.connect(TURSO_URL, auth_token=TURSO_TOKEN))
+    _init_schema(conn)
+    return conn
+
+
+def _remote_conn_is_dead(db) -> bool:
+    """True when the underlying Hrana stream has expired (serverless idle
+    recycling). Probed with a trivial query."""
+    try:
+        db.execute("SELECT 1").fetchone()
+        return False
+    except Exception:
+        return True
 
 
 def get_db():
@@ -243,11 +270,12 @@ def get_db():
     if "db" not in g:
         if DB_IS_REMOTE:
             global _remote_conn
-            if _remote_conn is None:
-                import turso_serverless as ts
-                _remote_conn = _TursoConnection(
-                    ts.connect(TURSO_URL, auth_token=TURSO_TOKEN))
-                _init_schema(_remote_conn)
+            if _remote_conn is None or _remote_conn_is_dead(_remote_conn):
+                try:
+                    _remote_conn.close()
+                except Exception:
+                    pass
+                _remote_conn = _new_remote_conn()
             g.db = _remote_conn
         else:
             g.db = sqlite3.connect(DB_PATH)
