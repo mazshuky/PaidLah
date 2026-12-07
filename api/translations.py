@@ -4,6 +4,8 @@ STRINGS = {
     "app_name": {"en": "PaidLah", "ms": "PaidLah"},
     "tagline": {"en": "Club event sign-ups with easy payment checking",
                 "ms": "Pendaftaran acara kelab dengan pengesahan bayaran mudah"},
+    "tagline2": {"en": "Built by ILMUcode; developed by 404 Team Not Found",
+                "ms": "Dibina oleh ILMUcode; dikembangkan oleh Pasukan 404 Team Not Found"},
     "create_event": {"en": "Create event", "ms": "Cipta acara"},
     "event_name": {"en": "Event name", "ms": "Nama acara"},
     "event_date": {"en": "Event date", "ms": "Tarikh acara"},
